@@ -12,9 +12,26 @@ function App() {
   const [editTitle, setEditTitle] = useState('')
   const [editContent, setEditContent] = useState('')
 
+  const [feedStatus, setFeedStatus] = useState('loading')
+  const [loadAttempt, setLoadAttempt] = useState(0)
+
   useEffect(() => {
-    axios.get(API).then(res => setPosts(res.data))
-  }, [])
+    let active = true
+    axios.get(API).then(response => {
+      if (active) {
+        setPosts(response.data)
+        setFeedStatus('ready')
+      }
+    }).catch(() => {
+      if (active) setFeedStatus('error')
+    })
+    return () => { active = false }
+  }, [loadAttempt])
+
+  const retryLoad = () => {
+    setFeedStatus('loading')
+    setLoadAttempt(attempt => attempt + 1)
+  }
 
   const createPost = async () => {
     if (!title || !content) return
@@ -50,28 +67,38 @@ function App() {
 
       <div className="form">
         <input
+          aria-label="Post title"
           placeholder="Post title"
           value={title}
           onChange={e => setTitle(e.target.value)}
         />
         <textarea
+          aria-label="Post content"
           placeholder="Write your post..."
           value={content}
           onChange={e => setContent(e.target.value)}
         />
-        <button onClick={createPost}>Publish Post</button>
+        <button disabled={feedStatus !== 'ready' || !title.trim() || !content.trim()} onClick={createPost}>Publish Post</button>
       </div>
 
       <div className="posts">
+        <div role="status">
+          {feedStatus === 'loading' && 'Loading posts…'}
+          {feedStatus === 'error' && 'Couldn’t load the posts. Please try again.'}
+          {feedStatus === 'ready' && posts.length === 0 && 'No posts yet. Publish the first one above.'}
+        </div>
+        {feedStatus === 'error' && <button onClick={retryLoad}>Retry loading posts</button>}
         {posts.map(post => (
           <div className="post" key={post._id}>
             {editId === post._id ? (
               <>
                 <input
+                  aria-label="Edit post title"
                   value={editTitle}
                   onChange={e => setEditTitle(e.target.value)}
                 />
                 <textarea
+                  aria-label="Edit post content"
                   value={editContent}
                   onChange={e => setEditContent(e.target.value)}
                 />
